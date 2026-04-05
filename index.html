@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="hr">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>ispravljanje imenovanja</title>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+		<style>
+			body {
+				font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+				background-color: #f4f7f6;
+				color: #333;
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				min-height: 100vh;
+				margin: 0;
+				padding: 20px;
+				box-sizing: border-box;
+			}
+			.container {
+				background-color: #fff;
+				padding: 30px;
+				border-radius: 10px;
+				box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+				max-width: 500px;
+				width: 100%;
+			}
+			h2 {
+				text-align: center;
+				color: #2c3e50;
+				margin-top: 0;
+			}
+			.form-group {
+				margin-bottom: 15px;
+			}
+			label {
+				display: block;
+				margin-bottom: 5px;
+				font-weight: bold;
+				font-size: 0.9em;
+			}
+			input[type="text"],
+			input[type="date"],
+			select,
+			input[type="file"] {
+				width: 100%;
+				padding: 10px;
+				border: 1px solid #ccc;
+				border-radius: 5px;
+				box-sizing: border-box;
+				font-size: 1em;
+			}
+			.help-text {
+				font-size: 0.8em;
+				color: #7f8c8d;
+				margin-top: 4px;
+				display: block;
+			}
+			button {
+				width: 100%;
+				padding: 12px;
+				background-color: #3498db;
+				color: white;
+				border: none;
+				border-radius: 5px;
+				font-size: 1.1em;
+				cursor: pointer;
+				transition: background-color 0.3s;
+				margin-top: 10px;
+			}
+			button:hover {
+				background-color: #2980b9;
+			}
+			button:disabled {
+				background-color: #95a5a6;
+				cursor: not-allowed;
+			}
+			#status {
+				margin-top: 20px;
+				padding: 10px;
+				border-radius: 5px;
+				text-align: center;
+				display: none;
+			}
+			.success {
+				background-color: #d4edda;
+				color: #155724;
+				border: 1px solid #c3e6cb;
+			}
+			.info {
+				background-color: #d1ecf1;
+				color: #0c5460;
+				border: 1px solid #bee5eb;
+			}
+			.error {
+				background-color: #f8d7da;
+				color: #721c24;
+				border: 1px solid #f5c6cb;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="container">
+			<h2>Ispravljanje imenovanja za galeriju</h2>
+
+			<div class="form-group">
+				<label for="zipInput">Učitaj ZIP s neispravnim imenovanjem</label>
+				<input type="file" id="zipInput" accept=".zip" />
+			</div>
+
+			<div class="form-group">
+				<label for="eventDate">Datum eventa (yyyymmdd):</label>
+				<input type="date" id="eventDate" />
+			</div>
+
+			<div class="form-group">
+				<label for="eventName">Ime eventa:</label>
+				<input type="text" id="eventName" placeholder="npr. Dino Blunt" />
+				<span class="help-text"
+					>Razmaci će se automatski pretvoriti u donje crte i sve ostalo
+					:)</span
+				>
+			</div>
+
+			<div class="form-group">
+				<label for="technique">Tehnika:</label>
+				<select id="technique">
+					<option value="d">Digitalno (d)</option>
+					<option value="cb">Analogno (cb)</option>
+				</select>
+			</div>
+
+			<div class="form-group">
+				<label for="photographer">Ime i prezime fotografa:</label>
+				<input type="text" id="photographer" placeholder="npr. Đuro Perić" />
+				<span class="help-text"
+					>Hrvatska slova (č,ć,š,đ,ž) će se automatski prilagoditi
+					(c,c,s,dj,z).</span
+				>
+			</div>
+
+			<button id="processBtn" onclick="processZip()">
+				Generiraj ispravni ZIP
+			</button>
+
+			<div id="status"></div>
+		</div>
+
+		<script>
+			// Funkcija za čišćenje teksta (uklanjanje dijakritika, pretvaranje razmaka u _, mala slova)
+			function sanitizeText(text) {
+				return text
+					.trim()
+					.toLowerCase()
+					.replace(/đ/g, "dj")
+					.replace(/č|ć/g, "c")
+					.replace(/š/g, "s")
+					.replace(/ž/g, "z")
+					.replace(/\s+/g, "_")
+					.replace(/[^a-z0-9_]/g, ""); // uklanja sve što nije slovo, broj ili donja crta
+			}
+
+			function showStatus(message, type) {
+				const statusDiv = document.getElementById("status");
+				statusDiv.style.display = "block";
+				statusDiv.className = type;
+				statusDiv.innerText = message;
+			}
+
+			async function processZip() {
+				const zipInput = document.getElementById("zipInput");
+				const eventDateInput = document.getElementById("eventDate").value;
+				const eventNameInput = document.getElementById("eventName").value;
+				const technique = document.getElementById("technique").value;
+				const photographerInput = document.getElementById("photographer").value;
+				const processBtn = document.getElementById("processBtn");
+
+				// Validacija
+				if (!zipInput.files.length)
+					return alert("Molimo učitajte ZIP datoteku.");
+				if (!eventDateInput) return alert("Molimo odaberite datum eventa.");
+				if (!eventNameInput) return alert("Molimo unesite ime eventa.");
+				if (!photographerInput)
+					return alert("Molimo unesite ime i prezime fotografa.");
+
+				processBtn.disabled = true;
+				showStatus(
+					"Učitavanje i obrada ZIP datoteke... Molimo pričekajte.",
+					"info",
+				);
+
+				try {
+					// Formatiranje unosa
+					const dateStr = eventDateInput.replace(/-/g, ""); // Prevara YYYY-MM-DD u YYYYMMDD
+					const eventName = sanitizeText(eventNameInput);
+					const photographer = sanitizeText(photographerInput);
+
+					// Inicijalizacija JSZip
+					const file = zipInput.files[0];
+					const zip = new JSZip();
+					const newZip = new JSZip();
+
+					const loadedZip = await zip.loadAsync(file);
+					let counter = 1;
+					const filePromises = [];
+
+					// Filtriranje i obrada slika
+					loadedZip.forEach(function (relativePath, zipEntry) {
+						// Preskoči foldere i skrivene datoteke, obradi samo slike
+						if (
+							!zipEntry.dir &&
+							!relativePath.includes("__MACOSX") &&
+							relativePath.match(/\.(jpg|jpeg|png)$/i)
+						) {
+							const originalExt = relativePath.split(".").pop().toLowerCase();
+							const ext = originalExt === "jpeg" ? "jpg" : originalExt; // Normaliziraj jpeg u jpg
+
+							// Formatiranje dvoznamenkastog broja (01, 02...)
+							const numStr = String(counter).padStart(2, "0");
+
+							// Kreiranje novog imena
+							const newFileName = `${dateStr}_${eventName}_${technique}_${photographer}_${numStr}.${ext}`;
+
+							// Čitanje originalnog binary (Blob) filea i spremanje u novi ZIP
+							const filePromise = zipEntry.async("blob").then(function (blob) {
+								newZip.file(newFileName, blob);
+							});
+
+							filePromises.push(filePromise);
+							counter++;
+						}
+					});
+
+					await Promise.all(filePromises);
+
+					if (counter === 1) {
+						showStatus(
+							"Nisu pronađene slike (.jpg, .jpeg, .png) u ZIP datoteci.",
+							"error",
+						);
+						processBtn.disabled = false;
+						return;
+					}
+
+					showStatus("Pakiranje novog ZIP-a...", "info");
+
+					// Generiranje novog ZIP-a
+					const content = await newZip.generateAsync({ type: "blob" });
+
+					// Okidanje preuzimanja
+					const zipFileName = `${dateStr}_${eventName}_${technique}_${photographer}.zip`;
+					const url = URL.createObjectURL(content);
+					const a = document.createElement("a");
+					a.href = url;
+					a.download = zipFileName;
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(url);
+
+					showStatus(
+						`Uspješno obrađeno ${counter - 1} fotografija! Preuzimanje započinje.`,
+						"success",
+					);
+				} catch (error) {
+					console.error(error);
+					showStatus(
+						"Došlo je do pogreške pri obradi datoteke. Provjerite je li ZIP ispravan.",
+						"error",
+					);
+				} finally {
+					processBtn.disabled = false;
+				}
+			}
+		</script>
+	</body>
+</html>
